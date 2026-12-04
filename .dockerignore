@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+coverage
+*.db
+*.db-journal
+.env
+.env.local
+tests
+README.md
+DEPLOY.md
+**/*.md
+.github
+.vscode
