@@ -1,41 +1,38 @@
 {
-  "name": "pwa-starter",
-  "version": "0.0.1",
-  "description": "A starter kit for building PWAs!",
-  "main": "index.js",
+  "name": "zhantuan-qumai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "战团趣买：商品采集、刚需单品与自营箱包商城（一级分销）",
   "scripts": {
-    "dev-server": "vite --open",
-    "dev": "npm run dev-server",
-    "dev-task": "vite",
-    "deploy": "npx @azure/static-web-apps-cli login --no-use-keychain && npx @azure/static-web-apps-cli deploy",
-    "build": "tsc && vite build",
-    "start": "npm run dev",
-    "start-remote": "vite --host"
+    "dev": "node scripts/dev.mjs",
+    "build": "prisma generate && next build",
+    "start": "node scripts/start.mjs",
+    "test": "prisma generate && vitest run",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:setup": "prisma generate && prisma migrate deploy && prisma db seed",
+    "images": "node scripts/gen-images.mjs"
   },
-  "author": "",
-  "license": "ISC",
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
   "dependencies": {
-    "@shoelace-style/shoelace": "^2.18.0",
-    "@thepassle/app-tools": "^0.9.12",
-    "lit": "^3.2.1",
-    "urlpattern-polyfill": "^10.0.0",
-    "workbox-build": "^7.3.0",
-    "workbox-core": "^7.3.0",
-    "workbox-precaching": "^7.3.0"
+    "@prisma/client": "^6.19.0",
+    "next": "^15.5.6",
+    "prisma": "^6.19.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "tsx": "^4.20.6",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11",
-    "vite-plugin-pwa": "^0.20.5"
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.1.16",
+    "@types/react-dom": "^19.1.9",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   },
-  "prettier": {
-    "tabWidth": 2,
-    "useTabs": false,
-    "semi": true,
-    "singleQuote": true,
-    "quoteProps": "consistent",
-    "trailingComma": "es5",
-    "endOfLine": "crlf",
-    "bracketSpacing": true
+  "engines": {
+    "node": ">=20"
   }
 }

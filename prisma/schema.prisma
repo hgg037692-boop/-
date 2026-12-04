@@ -1,0 +1,259 @@
+// 本地开发与测试使用 SQLite。
+// Docker 镜像构建时会把 provider 换成 postgresql，并用 prisma db push 同步到 Postgres。
+// 金额字段单位均为人民币「分」（整数）。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  username      String?  @unique
+  phone         String?  @unique
+  passwordHash  String?
+  wechatOpenId  String?  @unique
+  wechatUnionId String?  @unique
+  nickname      String
+  avatarUrl     String?
+  role          String   @default("USER")
+  inviteCode    String   @unique
+  referrerId    String?
+  referrer      User?    @relation("Referral", fields: [referrerId], references: [id])
+  referrals     User[]   @relation("Referral")
+  /// 累计已支付金额（分），退款扣回。会员等级只看这个数。
+  paidSpendFen  Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions     Session[]
+  addresses    Address[]
+  cartItems    CartItem[]
+  orders       Order[]
+  commissions  Commission[] @relation("CommissionBeneficiary")
+  sourced      Commission[] @relation("CommissionSource")
+  withdrawals  Withdrawal[]
+
+  @@index([referrerId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  csrfToken String
+  expiresAt DateTime
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Category {
+  id       String    @id
+  zone     String
+  name     String
+  sort     Int       @default(0)
+  products Product[]
+}
+
+model Product {
+  id          String   @id
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  zone        String
+  name        String
+  subtitle    String   @default("")
+  description String   @default("")
+  coverImage  String
+  status      String   @default("ON")
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  skus        Sku[]
+
+  @@index([zone, status])
+}
+
+model Sku {
+  id        String     @id
+  productId String
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  priceFen  Int
+  stock     Int
+  image     String?
+  status    String     @default("ON")
+  cartItems CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skuId     String
+  sku       Sku      @relation(fields: [skuId], references: [id])
+  quantity  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, skuId])
+}
+
+model Address {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  detail    String
+  isDefault Boolean @default(false)
+
+  @@index([userId])
+}
+
+model Order {
+  id            String    @id @default(cuid())
+  orderNo       String    @unique
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  status        String
+  goodsFen      Int
+  discountFen   Int
+  payFen        Int
+  tierId        String
+  discountBps   Int
+  addressName   String
+  addressPhone  String
+  addressDetail String
+  remark        String    @default("")
+  trackingNo    String?
+  paidAt        DateTime?
+  shippedAt     DateTime?
+  completedAt   DateTime?
+  cancelledAt   DateTime?
+  refundedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  items         OrderItem[]
+  payments      Payment[]
+  commissions   Commission[]
+  refunds       Refund[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id          String @id @default(cuid())
+  orderId     String
+  order       Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  skuId       String
+  productId   String
+  productName String
+  skuName     String
+  image       String
+  priceFen    Int
+  quantity    Int
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id])
+  provider      String
+  channel       String
+  outTradeNo    String   @unique
+  transactionId String?  @unique
+  amountFen     Int
+  status        String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  notifies      PaymentNotify[]
+  refunds       Refund[]
+}
+
+model PaymentNotify {
+  id        String   @id @default(cuid())
+  notifyId  String   @unique
+  paymentId String?
+  payment   Payment? @relation(fields: [paymentId], references: [id])
+  provider  String
+  verified  Boolean
+  rawBody   String
+  createdAt DateTime @default(now())
+}
+
+model Refund {
+  id               String   @id @default(cuid())
+  orderId          String
+  order            Order    @relation(fields: [orderId], references: [id])
+  paymentId        String
+  payment          Payment  @relation(fields: [paymentId], references: [id])
+  outRefundNo      String   @unique
+  amountFen        Int
+  status           String
+  reason           String
+  providerRefundId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Commission {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id])
+  beneficiaryId String
+  beneficiary   User      @relation("CommissionBeneficiary", fields: [beneficiaryId], references: [id])
+  sourceUserId  String
+  sourceUser    User      @relation("CommissionSource", fields: [sourceUserId], references: [id])
+  baseRateBps   Int
+  bonusRateBps  Int
+  amountFen     Int
+  status        String
+  settleAfter   DateTime
+  settledAt     DateTime?
+  reversedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([beneficiaryId, status])
+  @@index([orderId])
+}
+
+model Withdrawal {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  amountFen   Int
+  status      String
+  channel     String    @default("MANUAL")
+  accountName String
+  accountNo   String
+  reviewNote  String    @default("")
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  amountFen  Int?
+  detail     String   @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
